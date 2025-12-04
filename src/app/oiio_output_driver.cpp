@@ -3,11 +3,6 @@
 
 #include "app/oiio_output_driver.h"
 
-#include "scene/colorspace.h"
-
-#include <OpenImageIO/imagebuf.h>
-#include <OpenImageIO/imagebufalgo.h>
-
 CCL_NAMESPACE_BEGIN
 
 OIIOOutputDriver::OIIOOutputDriver(const string_view filepath,
@@ -46,29 +41,28 @@ void OIIOOutputDriver::write_render_tile(const Tile &tile)
   }
 
   vector<float> pixels(width * height * 4);
+
+
+
   if (!tile.get_pass_pixels(pass_, 4, pixels.data())) {
     log_("Failed to read render pass pixels");
     return;
   }
 
-  /* Manipulate offset and stride to convert from bottom-up to top-down convention. */
-  ImageBuf image_buffer(spec,
-                        pixels.data() + (height - 1) * width * 4,
-                        AutoStride,
-                        -width * 4 * sizeof(float),
-                        AutoStride);
 
-  /* Apply gamma correction for (some) non-linear file formats.
-   * TODO: use OpenColorIO view transform if available. */
-  if (ColorSpaceManager::detect_known_colorspace(
-          u_colorspace_auto, "", image_output->format_name(), true) == u_colorspace_srgb) {
-    const float g = 1.0f / 2.2f;
-    ImageBufAlgo::pow(image_buffer, image_buffer, {g, g, g, 1.0f});
+  double powdata = 1.0 / 2.2;
+  for (int index = 0, num = width * height * 4; index < num; index += 4) {
+    pixels[index] = std::pow(pixels[index], powdata);
+    pixels[index + 1] = std::pow(pixels[index + 1], powdata);
+    pixels[index + 2] = std::pow(pixels[index + 2], powdata);
   }
 
-  /* Write to disk and close */
-  image_buffer.set_write_format(TypeDesc::FLOAT);
-  image_buffer.write(image_output.get());
+  /* Manipulate offset and stride to convert from bottom-up to top-down convention. */
+  image_output->write_image(TypeDesc::FLOAT,
+                            pixels.data() + (height - 1) * width * 4,
+                            AutoStride,
+                            -width * 4 * sizeof(float),
+                            AutoStride);
   image_output->close();
 }
 

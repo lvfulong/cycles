@@ -34,6 +34,7 @@
 #  include "opengl/display_driver.h"
 #  include "opengl/window.h"
 #endif
+#include "../../../LayaAirBakeTool/LayaAirCyclesPlugin.h"
 
 CCL_NAMESPACE_BEGIN
 
@@ -532,6 +533,9 @@ using namespace ccl;
 
 int main(int argc, const char **argv)
 {
+  LayaAirCyclesPlugin plugin;
+  plugin.main(argc,argv);
+  return 0;
   util_logging_init(argv[0]);
   path_init();
   options_parse(argc, argv);

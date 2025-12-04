@@ -43,11 +43,9 @@ else()
 endif()
 
 if(WITH_CYCLES_STANDALONE AND WITH_CYCLES_STANDALONE_GUI)
-  list(APPEND INC_SYS
-    ${Epoxy_INCLUDE_DIRS}
-    ${SDL2_INCLUDE_DIRS}
-  )
-  list(APPEND LIB ${Epoxy_LIBRARIES} ${SDL2_LIBRARIES})
+  add_definitions(${GL_DEFINITIONS})
+  list(APPEND INC_SYS ${GLEW_INCLUDE_DIR} ${SDL2_INCLUDE_DIRS})
+  list(APPEND LIB ${CYCLES_GL_LIBRARIES} ${CYCLES_GLEW_LIBRARIES} ${SDL2_LIBRARIES})
 endif()
 
 if(WITH_USD)
@@ -62,6 +60,8 @@ endif()
 
 cycles_external_libraries_append(LIB)
 
+
+list(APPEND INC ../../../LayaAirBakeTool/include)
 # Common configuration.
 
 include_directories(${INC})
@@ -89,11 +89,32 @@ if(WITH_CYCLES_STANDALONE)
     )
   endif()
 
+  list(APPEND SRC
+      ../../../LayaAirBakeTool/Bake_output_driver.cpp
+      ../../../LayaAirBakeTool/Bake_output_driver.h
+      ../../../LayaAirBakeTool/BakeDataUtil.cpp
+      ../../../LayaAirBakeTool/BakeDataUtil.h
+      ../../../LayaAirBakeTool/cycle_json.cpp
+      ../../../LayaAirBakeTool/cycle_json.h
+      ../../../LayaAirBakeTool/cycle_scene_create.cpp
+      ../../../LayaAirBakeTool/cycle_scene_create.h
+      ../../../LayaAirBakeTool/LayaAirCyclesPlugin.cpp
+      ../../../LayaAirBakeTool/LayaAirCyclesPlugin.h
+      ../../../LayaAirBakeTool/object_back_output_driver.cpp
+      ../../../LayaAirBakeTool/object_back_output_driver.h
+      ../../../LayaAirBakeTool/PluginImageLoader.cpp
+      ../../../LayaAirBakeTool/PluginImageLoader.h
+      ../../../LayaAirBakeTool/SceneNodeCreate.cpp
+      ../../../LayaAirBakeTool/SceneNodeCreate.h
+    )
+
   add_executable(cycles ${SRC} ${INC} ${INC_SYS})
   unset(SRC)
-
-  target_link_libraries(cycles PRIVATE ${LIB})
-
+  if(UNIX AND NOT APPLE)#lvfulong fix linux error
+  	target_link_libraries(cycles PRIVATE ${LIB}  "-Wl,--push-state,-Bstatic,-lstdc++,--pop-state")
+  else()
+	target_link_libraries(cycles PRIVATE ${LIB})
+  endif()
   if(APPLE)
     if(WITH_CYCLES_STANDALONE_GUI)
       set_property(TARGET cycles APPEND_STRING PROPERTY LINK_FLAGS
@@ -121,7 +142,37 @@ if(WITH_CYCLES_STANDALONE)
     )
   endif()
 
+
   install(PROGRAMS
     $<TARGET_FILE:cycles>
     DESTINATION ${CMAKE_INSTALL_PREFIX})
+endif()
+
+#####################################################################
+# Cycles cubin compiler executable
+#####################################################################
+
+if(WITH_CYCLES_CUBIN_COMPILER)
+  # 32 bit windows is special, nvrtc is not supported on x86, so even
+  # though we are building 32 bit blender a 64 bit cubin_cc will have
+  # to be build to compile the cubins.
+  if(MSVC AND NOT CMAKE_CL_64)
+    message("Building with CUDA not supported on 32 bit, skipped")
+    set(WITH_CYCLES_CUDA_BINARIES OFF CACHE BOOL "" FORCE)
+  else()
+    set(SRC
+      cycles_cubin_cc.cpp
+    )
+    set(INC
+      ../../../extern/cuew/include
+    )
+    set(LIB
+    )
+    cycles_external_libraries_append(LIB)
+    add_executable(cycles_cubin_cc ${SRC})
+    include_directories(${INC})
+    target_link_libraries(cycles_cubin_cc PRIVATE ${LIB})
+    unset(SRC)
+    unset(INC)
+  endif()
 endif()

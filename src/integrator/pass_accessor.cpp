@@ -191,12 +191,6 @@ bool PassAccessor::get_render_tile_pixels(const RenderBuffers *render_buffers,
        * had the computation done. */
       if (pass_info.num_components == 3) {
         get_pass_float3(render_buffers, buffer_params, destination);
-
-        /* Use alpha for colors passes. */
-        if (type == PASS_DIFFUSE_COLOR || type == PASS_GLOSSY_COLOR ||
-            type == PASS_TRANSMISSION_COLOR) {
-          num_written_components = destination.num_components;
-        }
       }
       else if (pass_info.num_components == 4) {
         if (destination.num_components == 3) {
@@ -303,6 +297,8 @@ bool PassAccessor::set_render_tile_pixels(RenderBuffers *render_buffers, const S
   const int num_components_to_copy = min(source.num_components, pass_info.num_components);
 
   float *out = buffer_data + pass_access_info_.offset;
+  if (pass_access_info_.offset == PASS_UNUSED)
+    return false;
   const float *in = source.pixels + source.offset * in_stride;
 
   for (int i = 0; i < size; i++, out += out_stride, in += in_stride) {
